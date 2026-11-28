@@ -34,8 +34,22 @@ adapter unchanged and needs no syncing of its own.
   - Bidder params (`accountId`, `siteId`, `zoneId`) are validated against
     rubicon's schema. Requests and responses use the seat `rt`.
   - Ships `disabled: true`. Enabling it (pbs-settings, after the image is in
-    both regions) needs `disabled: false`, the regional `endpoint`
-    (exapi-us-east / exapi-eu) and the credentials, in the same release.
+    both regions) needs `disabled: false`, the `endpoint` and the
+    credentials, in the same release.
+  - **Endpoint (decided 2026-11-28, Martin):** one endpoint for both
+    regions, `https://exapi-us-east.rubiconproject.com/a/api/exchange`.
+    Both regions release the same `pbs.yaml`, and PBS has no per-region
+    input. Frankfurt calls cost about 90ms extra round trip.
+  - **Fallback if Magnite requires regional endpoints, or Frankfurt times
+    out:** keep the one `rt` seat and override its endpoint per host with
+    PBS's environment override, `PBS_ADAPTERS_RT_ENDPOINT`. Set it to
+    `https://exapi-eu.rubiconproject.com/a/api/exchange` when the Frankfurt
+    `prebid-go` container starts (the image release tooling's `activate`
+    step, approved per region). The key must also exist in `pbs.yaml`,
+    since viper only overrides keys it knows. No PBS code change. Don't
+    split into `rt-us`/`rt-eu` aliases: with shared Stored Imps every
+    auction would call both, unless a region-routing hook were added, and
+    per-region reporting already comes from each region's own logs.
   - **Staying in sync:** `tpc_rt_alias_test.go` in `config/` and
     `adapters/rubicon/` checks that `rt` stays an alias of `rubicon`, keeps
     separate credentials and authenticates with them. These run in the
