@@ -1,0 +1,35 @@
+# rt — RichTraffic's Magnite connection (HOL-175). FORK-ONLY: never include
+# this file in an upstream PR.
+#
+# An alias of Magnite's `rubicon` adapter, so `rt` runs Magnite's code
+# unchanged and picks up every upstream Magnite adapter upgrade with each
+# upstream sync: there is no copy to keep in step. PBS builds an alias with
+# the parent's code but the alias's own configuration, so `rt` has its own
+# XAPI credentials (`adapters.rt.xapi` in pbs-settings' pbs.yaml) and never
+# shares a TPC-owned Magnite connection's (`adapters.rubicon.xapi`). Bidder
+# params are validated against rubicon's schema (accountId, siteId, zoneId).
+#
+# The endpoint and xapi values below are deliberate placeholders, set here so
+# the alias never inherits rubicon's values. Enabling `rt` means, in the same
+# pbs-settings release: `adapters.rt.disabled: false`, the regional
+# `endpoint` (exapi-us-east / exapi-eu; see rubicon.yaml), and the
+# credentials Magnite issued for RichTraffic. Follow the disabled-first
+# rollout every new bidder uses: this image first, then pbs-settings.
+aliasOf: rubicon
+endpoint: "https://REGION.rubiconproject.com/a/api/exchange"
+disabled: true
+xapi:
+  username: SET_IN_PBS_YAML
+  password: SET_IN_PBS_YAML
+  tracker: SET_IN_PBS_YAML
+maintainer:
+  email: "prebid@tpcsrv.com"
+capabilities:
+  app:
+    mediaTypes:
+      - banner
+      - native
+  site:
+    mediaTypes:
+      - banner
+      - native
