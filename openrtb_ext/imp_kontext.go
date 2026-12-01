@@ -11,4 +11,11 @@ type ImpExtKontext struct {
 	// PlacementID is sent as imp.tagid. The adapter cannot see the Stored Imp
 	// id itself, so the Stored Imp repeats it here.
 	PlacementID string `json:"placementid,omitempty"`
+	// RenderNotices is for publishers that call PBS from their own server
+	// and render the native markup without firing the bid's nurl and burl
+	// (Inline). When set, and the request carries no ext.prebid.channel, the
+	// adapter moves nurl and burl into the markup's impression trackers, so
+	// whatever renders the ad fires them. Never set it on a placement served
+	// by a Prebid.js bundle: those fire the notices themselves.
+	RenderNotices bool `json:"rendernotices,omitempty"`
 }
