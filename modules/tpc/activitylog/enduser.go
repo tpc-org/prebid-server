@@ -28,6 +28,8 @@ package activitylog
 //	        request headers, i.e. the caller didn't send it) | none
 //	uasrc   same for device.ua
 //	fwd     the connection came from a known forwarder (ivt-allow.manual)
+//	drop    header-filled values withheld from bidders because they were the
+//	        forwarder's own, not the user's: ip | ua | ip,ua (see forwarderFill)
 //	blk     the reason this auction WOULD be blocked ("" = not), always set
 //	enf     the auction WAS rejected (enforcement on for its placement)
 //
@@ -513,8 +515,9 @@ type endUserLine struct {
 	IPSrc  string `json:"ipsrc,omitempty"`
 	UASrc  string `json:"uasrc,omitempty"`
 	Fwd    bool   `json:"fwd,omitempty"`
-	Blk    string `json:"blk,omitempty"` // shadow verdict: why it WOULD be blocked (enforce.go)
-	Enf    bool   `json:"enf,omitempty"` // true only when this auction was actually rejected
+	Drop   string `json:"drop,omitempty"` // what forwarderFill withheld from bidders
+	Blk    string `json:"blk,omitempty"`  // shadow verdict: why it WOULD be blocked (enforce.go)
+	Enf    bool   `json:"enf,omitempty"`  // true only when this auction was actually rejected
 }
 
 func clip(s string) string {
@@ -606,6 +609,85 @@ func (m Module) endUser(req *openrtb2.BidRequest, sig *entrySignals) *endUserLin
 		u.UASrc = source(nil, false, ua != "")
 	}
 	return u
+}
+
+// ── A forwarder's own connection is not the end user's device (HOL-191) ─────
+//
+// PBS fills an absent device.ip and device.ua from the HTTP request. For a
+// server-to-server caller that request is the caller's own server, so every
+// bidder is told the user sits at a forwarder's address with an HTTP library
+// for a browser, and the country lookup (geo.go) then places the user where
+// that server is. On 2026-11-30 Gravity stopped sending device: Kontext and
+// Adgentek got the dsp-connector's address, "Go-http-client/2.0" and DE or US
+// for every Magneta user.
+//
+// forwarderFill says which of the two must be cleared again before bidders
+// run. The address goes when the caller sent none and the filled one is a
+// known forwarder's own. The user agent goes when the caller sent none, the
+// connection came from a known forwarder and the filled one is an HTTP
+// library's. Everything else stays: a browser's header address is the
+// user's, and a server-side publisher may relay the user's browser UA in its
+// own header. No lists (no ivt_dir) or no entrypoint signals: nothing is
+// known to be a forwarder, nothing is cleared.
+func (m Module) forwarderFill(device *openrtb2.Device, sig *entrySignals) (ip, ua bool) {
+	if m.ivt == nil || device == nil || sig == nil {
+		return false, false
+	}
+	l := m.ivt.get(time.Now())
+	if l == nil {
+		return false, false
+	}
+	if !sig.BodyIP {
+		raw := device.IP
+		if raw == "" {
+			raw = device.IPv6
+		}
+		if a, err := netip.ParseAddr(raw); err == nil {
+			ip = l.ipClass(a.Unmap()) == "forwarder"
+		}
+	}
+	if !sig.BodyUA && l.allow.contains(sig.Peer) {
+		kind, _, _ := classifyUA(device.UA, l.badUA)
+		ua = kind == "http-client"
+	}
+	return ip, ua
+}
+
+// withoutForwarderFill is device with the forwarder's own values removed, as
+// a copy: the hook's payload is shared with the other hooks of its group.
+func withoutForwarderFill(device *openrtb2.Device, ip, ua bool) *openrtb2.Device {
+	cleared := *device
+	if ip {
+		cleared.IP, cleared.IPv6 = "", ""
+	}
+	if ua {
+		cleared.UA = ""
+	}
+	return &cleared
+}
+
+// clearForwarderFill is the ChangeSet mutation that applies it to the
+// request bidders receive.
+func clearForwarderFill(ip, ua bool) hookstage.MutationFunc[hookstage.ProcessedAuctionRequestPayload] {
+	return func(p hookstage.ProcessedAuctionRequestPayload) (hookstage.ProcessedAuctionRequestPayload, error) {
+		if p.Request == nil || p.Request.BidRequest == nil || p.Request.Device == nil {
+			return p, nil
+		}
+		p.Request.Device = withoutForwarderFill(p.Request.Device, ip, ua)
+		return p, nil
+	}
+}
+
+func dropLabel(ip, ua bool) string {
+	switch {
+	case ip && ua:
+		return "ip,ua"
+	case ip:
+		return "ip"
+	case ua:
+		return "ua"
+	}
+	return ""
 }
 
 func entryFrom(mc *hookstage.ModuleContext) *entrySignals {

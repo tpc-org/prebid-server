@@ -145,10 +145,22 @@ func (m Module) HandleProcessedAuctionHook(
 	if !m.cfg.Enabled || payload.Request == nil {
 		return result, nil
 	}
+	// A known forwarder's own address and HTTP client, filled in by PBS from
+	// the headers, are not the end user's: withhold them from bidders, and
+	// from the country lookups below (see enduser.go, forwarderFill). The
+	// `u` object still describes the request as it arrived.
+	sig := entryFrom(miCtx.ModuleContext)
+	device := payload.Request.Device
+	dropIP, dropUA := m.forwarderFill(device, sig)
+	if dropIP || dropUA {
+		result.ChangeSet.AddMutation(clearForwarderFill(dropIP, dropUA), hookstage.MutationUpdate,
+			"bidrequest", "device")
+		device = withoutForwarderFill(device, dropIP, dropUA)
+	}
 	// Before the test-traffic return below: a test auction is not logged, but
 	// its bidders still need the country (see geo.go, "Country on the bid
 	// request").
-	if country := bidderCountry(m.geo, payload.Request.Device); country != "" {
+	if country := bidderCountry(m.geo, device); country != "" {
 		result.ChangeSet.AddMutation(setDeviceCountry(country), hookstage.MutationUpdate,
 			"bidrequest", "device", "geo", "country")
 	}
@@ -213,12 +225,13 @@ func (m Module) HandleProcessedAuctionHook(
 
 	stashed := stashedActivity{
 		Imps:        imps,
-		Country:     resolveCountry(m.geo, payload.Request.Device),
+		Country:     resolveCountry(m.geo, device),
 		DebugActive: debugActive,
 	}
 	if m.ivt != nil {
-		stashed.EndUser = m.endUser(payload.Request.BidRequest, entryFrom(miCtx.ModuleContext))
+		stashed.EndUser = m.endUser(payload.Request.BidRequest, sig)
 		if u := stashed.EndUser; u != nil {
+			u.Drop = dropLabel(dropIP, dropUA)
 			lists := m.ivt.get(time.Now())
 			labels := auctionLabels(imps, u)
 			u.Blk = blockReason(u, lists, labels...)
