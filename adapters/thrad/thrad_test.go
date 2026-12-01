@@ -292,3 +292,42 @@ func TestBuilderAcceptsLegacyFlatExtraInfo(t *testing.T) {
 		t.Errorf("selectKey with no publishers map configured, test=1 = %q, want %q (default staging key)", got, "pk_staging_yyy")
 	}
 }
+
+// HOL-191. A resold request can arrive with no user id and, once the
+// activitylog hook has withheld a forwarder's own address and HTTP client,
+// with an empty device. Thrad's v2 API takes that (only version, id and
+// opportunities are required), so the call is still made, and carries
+// neither a user nor a device block: nothing is invented for either.
+func TestV2CallWithoutUserOrDevice(t *testing.T) {
+	bidder, err := Builder(openrtb_ext.BidderThrad, config.Adapter{Endpoint: "https://ssp.thrad.ai/api/v2/bid-request",
+		ExtraAdapterInfo: `{"productionKey":"pk","publishers":{"magneta":{"productionKey":"pk_magneta"}}}`}, config.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &openrtb2.BidRequest{ID: "auc", Device: &openrtb2.Device{}, Imp: []openrtb2.Imp{{
+		ID:     "1",
+		Native: &openrtb2.Native{Request: `{"assets":[]}`},
+		Ext:    json.RawMessage(`{"bidder":{"publisherId":"magneta","protocol":2,"requestType":"opener"}}`),
+	}}}
+	reqs, errs := bidder.MakeRequests(req, nil)
+	if len(errs) != 0 || len(reqs) != 1 {
+		t.Fatalf("want one call, got %d, errs %v", len(reqs), errs)
+	}
+	if got := reqs[0].Headers.Get("Authorization"); got != "Bearer pk_magneta" {
+		t.Errorf("publisher key not selected: %q", got)
+	}
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(reqs[0].Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"user", "device", "surface"} {
+		if raw, has := body[key]; has {
+			t.Errorf("%s must be left out, got %s", key, raw)
+		}
+	}
+	for _, key := range []string{"version", "id", "opportunities"} {
+		if _, has := body[key]; !has {
+			t.Errorf("required %s is missing: %s", key, reqs[0].Body)
+		}
+	}
+}

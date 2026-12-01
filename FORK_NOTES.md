@@ -47,6 +47,21 @@ Same convention, one level down: TPC-only PBS hook modules live under
 text contains a banned word; see `docs/architecture/profanity-filter.md`
 in `tpc-org/docs`).
 
+`modules/tpc/activitylog/` also changes the request bidders receive, in two
+places, both as ChangeSet mutations at the processed-auction stage:
+
+- it adds `device.geo.country` from its GeoIP lookup when the caller sent
+  none (HOL-144, `geo.go`);
+- it clears a `device.ip` / `device.ua` that upstream's `setIPImplicitly` /
+  `setUAImplicitly` filled from the HTTP request when those are a known
+  forwarder's own address and HTTP client (HOL-191, `enduser.go`
+  `forwarderFill`). A server-to-server caller that sends no device (the
+  dsp-connector relaying Gravity, 2026-11-30) otherwise has every bidder
+  told that the user sits at our server, with a Go HTTP client for a
+  browser and our server's country. Needs `ivt_dir` (the forwarder list);
+  without it nothing is cleared. The activity line's `u` object still
+  describes the request as it arrived and adds `drop: ip|ua|ip,ua`.
+
 **Do not include `modules/tpc/*` directories in any upstream PR.** The
 one-line registration entry added to `modules/builder.go` for each such
 module is also fork-only in intent, even though `builder.go` itself is an
