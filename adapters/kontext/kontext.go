@@ -271,6 +271,7 @@ func (a *adapter) MakeBids(request *openrtb2.BidRequest, _ *adapters.RequestData
 			offered[request.Imp[i].ID] = struct{}{}
 		}
 	}
+	render := renderNoticeImps(request)
 
 	var errs []error
 	bidderResponse := adapters.NewBidderResponseWithBidsCapacity(len(request.Imp))
@@ -279,7 +280,8 @@ func (a *adapter) MakeBids(request *openrtb2.BidRequest, _ *adapters.RequestData
 		seat := bidResp.SeatBid[i].Seat
 		for j := range bidResp.SeatBid[i].Bid {
 			bid := &bidResp.SeatBid[i].Bid[j]
-			if err := prepareBid(bid, seat, offered); err != nil {
+			_, inMarkup := render[bid.ImpID]
+			if err := prepareBid(bid, seat, offered, inMarkup); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -306,7 +308,12 @@ func (a *adapter) MakeBids(request *openrtb2.BidRequest, _ *adapters.RequestData
 //     ext.kontext with nurl, lurl and the Kontext seat. Prebid.js fires burl
 //     on render but nothing fires nurl or lurl for a native bid, so the
 //     bundle reads them from there.
-func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}) error {
+//   - with noticesInMarkup (see renderNoticeImps), nurl and burl move out of
+//     the bid and into the markup's impression trackers, for a server-side
+//     caller that renders the markup but never fires the bid's notices.
+//     They are removed from the bid so that a caller that does fire them
+//     later cannot fire them twice. lurl stays: only a caller knows a loss.
+func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}, noticesInMarkup bool) error {
 	if _, ok := offered[bid.ImpID]; !ok {
 		return &errortypes.BadServerResponse{Message: fmt.Sprintf("kontext: bid %s answers unknown imp %q", bid.ID, bid.ImpID)}
 	}
@@ -319,12 +326,63 @@ func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}) err
 	bid.BURL = strings.ReplaceAll(bid.BURL, priceMacro, price)
 	bid.LURL = strings.ReplaceAll(bid.LURL, priceMacro, price)
 
-	adm, err := nativeAdm(bid.AdM, kontextExt{NURL: bid.NURL, LURL: bid.LURL, Seat: seat})
+	ext := kontextExt{NURL: bid.NURL, LURL: bid.LURL, Seat: seat}
+	var trackers []string
+	if noticesInMarkup {
+		for _, u := range []string{bid.NURL, bid.BURL} {
+			if u != "" {
+				trackers = append(trackers, u)
+			}
+		}
+		ext.NURL = ""
+	}
+	adm, err := nativeAdm(bid.AdM, ext, trackers)
 	if err != nil {
 		return &errortypes.BadServerResponse{Message: fmt.Sprintf("kontext: bid %s: %s", bid.ID, err)}
 	}
 	bid.AdM = adm
+	if noticesInMarkup {
+		bid.NURL, bid.BURL = "", ""
+	}
 	return nil
+}
+
+// renderNoticeImps returns the imps whose nurl and burl go into the markup:
+// those whose Stored Imp sets rendernotices, on a request without
+// ext.prebid.channel. A Prebid.js bundle always sends a channel and fires
+// the notices itself; a publisher's own server (Inline) sends none. Callers
+// that fire the notices without a channel (dsp-connector) never use a Stored
+// Imp with the flag.
+func renderNoticeImps(request *openrtb2.BidRequest) map[string]struct{} {
+	if hasChannel(request) {
+		return nil
+	}
+	out := map[string]struct{}{}
+	for i := range request.Imp {
+		var ext struct {
+			Bidder openrtb_ext.ImpExtKontext `json:"bidder"`
+		}
+		if len(request.Imp[i].Ext) == 0 || jsonutil.Unmarshal(request.Imp[i].Ext, &ext) != nil {
+			continue
+		}
+		if ext.Bidder.RenderNotices {
+			out[request.Imp[i].ID] = struct{}{}
+		}
+	}
+	return out
+}
+
+func hasChannel(request *openrtb2.BidRequest) bool {
+	if len(request.Ext) == 0 {
+		return false
+	}
+	var ext openrtb_ext.ExtRequest
+	if err := jsonutil.Unmarshal(request.Ext, &ext); err != nil {
+		// Unreadable ext: assume a client that fires its own notices, so
+		// nothing can be fired twice.
+		return true
+	}
+	return ext.Prebid.Channel != nil && ext.Prebid.Channel.Name != ""
 }
 
 const priceMacro = "${AUCTION_PRICE}"
@@ -338,8 +396,11 @@ type kontextExt struct {
 }
 
 // nativeAdm unwraps a Native 1.1 {"native":{...}} response and adds
-// ext.kontext. Every other field is kept byte for byte.
-func nativeAdm(adm string, ext kontextExt) (string, error) {
+// ext.kontext. Each of trackers is appended as an impression tracker: to
+// eventtrackers (event 1, method 1 image), where Kontext puts its own, or to
+// the legacy imptrackers when the markup has only those. Every other field is
+// kept byte for byte.
+func nativeAdm(adm string, ext kontextExt, trackers []string) (string, error) {
 	var native map[string]jsonutil.RawMessage
 	if err := jsonutil.Unmarshal([]byte(adm), &native); err != nil {
 		return "", fmt.Errorf("native markup is not a JSON object: %s", err)
@@ -370,12 +431,60 @@ func nativeAdm(adm string, ext kontextExt) (string, error) {
 	if native["ext"], err = marshalPlain(admExt); err != nil {
 		return "", err
 	}
+	if err := addImpressionTrackers(native, trackers); err != nil {
+		return "", err
+	}
 
 	out, err := marshalPlain(native)
 	if err != nil {
 		return "", err
 	}
 	return string(out), nil
+}
+
+type eventTracker struct {
+	Event  int    `json:"event"`
+	Method int    `json:"method"`
+	URL    string `json:"url"`
+}
+
+func addImpressionTrackers(native map[string]jsonutil.RawMessage, trackers []string) error {
+	if len(trackers) == 0 {
+		return nil
+	}
+	_, hasEvents := native["eventtrackers"]
+	_, hasLegacy := native["imptrackers"]
+	if hasLegacy && !hasEvents {
+		var legacy []string
+		if err := jsonutil.Unmarshal(native["imptrackers"], &legacy); err != nil {
+			return fmt.Errorf("native markup imptrackers is not a list of URLs: %s", err)
+		}
+		raw, err := marshalPlain(append(legacy, trackers...))
+		if err != nil {
+			return err
+		}
+		native["imptrackers"] = raw
+		return nil
+	}
+	var events []jsonutil.RawMessage
+	if hasEvents {
+		if err := jsonutil.Unmarshal(native["eventtrackers"], &events); err != nil {
+			return fmt.Errorf("native markup eventtrackers is not a list: %s", err)
+		}
+	}
+	for _, u := range trackers {
+		raw, err := marshalPlain(eventTracker{Event: 1, Method: 1, URL: u})
+		if err != nil {
+			return err
+		}
+		events = append(events, raw)
+	}
+	raw, err := marshalPlain(events)
+	if err != nil {
+		return err
+	}
+	native["eventtrackers"] = raw
+	return nil
 }
 
 // marshalPlain encodes without HTML escaping, so "&" in a signed URL stays

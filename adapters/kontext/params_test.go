@@ -19,6 +19,7 @@ func TestValidParams(t *testing.T) {
 		`{"sellerid":"1"}`,
 		`{"placementid":"sayhola-b8ed507b"}`,
 		`{"sellerid":"1","placementid":"sayhola-b8ed507b"}`,
+		`{"sellerid":"34","placementid":"arcamax-fd65eaa0","rendernotices":true}`,
 	} {
 		if err := validator.Validate(openrtb_ext.BidderKontext, json.RawMessage(p)); err != nil {
 			t.Errorf("Schema rejected kontext params: %s\n%v", p, err)
@@ -36,6 +37,7 @@ func TestInvalidParams(t *testing.T) {
 		`"1"`,
 		`{"sellerid":1}`,
 		`{"placementid":["sayhola-b8ed507b"]}`,
+		`{"rendernotices":"true"}`,
 	} {
 		if err := validator.Validate(openrtb_ext.BidderKontext, json.RawMessage(p)); err == nil {
 			t.Errorf("Schema allowed unexpected params: %s", p)
