@@ -15,6 +15,47 @@ Fork-only files and directories:
 - `modules/tpc/activitylog/`, `modules/tpc/paramfanout/`, `modules/tpc/profanityfilter/` — TPC hook modules (see "Custom hook modules")
 - the fork edit to `config/structlog.go` (see "Upstream files with fork edits")
 - `.github/workflows/release-package.yml` — builds the pinned release package (image, source, manifest) from an approved `master` revision in CI (see "Deploy mechanism")
+- `static/bidder-info/rt.yaml`, `config/tpc_rt_alias_test.go`, `adapters/rubicon/tpc_rt_alias_test.go` — the `rt` alias of Magnite's adapter (see "Bidder aliases")
+
+## Bidder aliases
+
+A partner that sells through someone else's exchange account gets an
+**alias** of that exchange's adapter, not a copy. PBS builds an alias with
+the parent's code but the alias's own configuration, so it runs the upstream
+adapter unchanged and needs no syncing of its own.
+
+- **`rt`** (RichTraffic, HOL-175): alias of `rubicon` (Magnite).
+  RichTraffic's XAPI credentials go in `adapters.rt.xapi` (pbs-settings'
+  `pbs.yaml`). A TPC-owned Magnite connection would use `adapters.rubicon.xapi`.
+  The two never share credentials.
+  - `rt.yaml` sets its own placeholder `xapi` and `endpoint` on purpose. An
+    alias with no `xapi` block inherits the parent's file values, and
+    `rt` must never pick up `rubicon`'s.
+  - Bidder params (`accountId`, `siteId`, `zoneId`) are validated against
+    rubicon's schema. Requests and responses use the seat `rt`.
+  - Ships `disabled: true`. Enabling it (pbs-settings, after the image is in
+    both regions) needs `disabled: false`, the `endpoint` and the
+    credentials, in the same release.
+  - **Endpoint (decided 2026-11-28, Martin):** one endpoint for both
+    regions, `https://exapi-us-east.rubiconproject.com/a/api/exchange`.
+    Both regions release the same `pbs.yaml`, and PBS has no per-region
+    input. Frankfurt calls cost about 90ms extra round trip.
+  - **Fallback if Magnite requires regional endpoints, or Frankfurt times
+    out:** keep the one `rt` seat and override its endpoint per host with
+    PBS's environment override, `PBS_ADAPTERS_RT_ENDPOINT`. Set it to
+    `https://exapi-eu.rubiconproject.com/a/api/exchange` when the Frankfurt
+    `prebid-go` container starts (the image release tooling's `activate`
+    step, approved per region). The key must also exist in `pbs.yaml`,
+    since viper only overrides keys it knows. No PBS code change. Don't
+    split into `rt-us`/`rt-eu` aliases: with shared Stored Imps every
+    auction would call both, unless a region-routing hook were added, and
+    per-region reporting already comes from each region's own logs.
+  - **Staying in sync:** `tpc_rt_alias_test.go` in `config/` and
+    `adapters/rubicon/` checks that `rt` stays an alias of `rubicon`, keeps
+    separate credentials and authenticates with them. These run in the
+    `Validate` workflow on every PR, upstream syncs included, so an upstream
+    change that breaks the alias fails the sync PR. If upstream renames or
+    replaces the rubicon adapter, update `aliasOf`, not a copy.
 
 TPC-specific adapters live under `adapters/tpc*`, and TPC-specific hook
 modules live under `modules/tpc/*`, per the conventions below.

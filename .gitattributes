@@ -3,3 +3,6 @@ FORK_NOTES.md                           export-ignore
 .gitattributes                          export-ignore
 scripts/check-upstream-pr-scope.sh      export-ignore
 adapters/tpc*                           export-ignore
+static/bidder-info/rt.yaml              export-ignore
+config/tpc_*_test.go                    export-ignore
+adapters/rubicon/tpc_*_test.go          export-ignore
