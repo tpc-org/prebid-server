@@ -190,6 +190,23 @@ its artifact (`image.tar.gz`, `source.tar.gz`, `manifest.json`):
    skips it), move `main` on the host with `git update-ref`, then delete
    the temporary branch.
 
+**A region with two hosts (Virginia, HOL-177).** Steps 3–5 run per host,
+one host at a time, and the region is done only when both hosts are. Host
+targets, ssh aliases and instance ids are in pbs-settings `hosts/pbs-hosts.sh`
+(`use1b` = host B, then `use1` = host A).
+- **By hand:** `hosts/pbs-drain.sh drain use1b`, then upload, `self-test`,
+  `prepare` and `activate` on host B. Verify host B directly, since the ALB
+  sends it nothing while drained. Then `hosts/pbs-drain.sh undrain use1b`.
+  Repeat for `use1`, then Frankfurt (one host, no drain).
+- **Brain buttons:** once `TPC_BRAIN_PBS_REMOTE_USE1B` is set (brain#64),
+  the Virginia click runs every phase on host B, then on host A, and stops
+  on the first failure. The brain does not drain; each host's restart is a
+  brief blip for its share of traffic.
+- **Step 5 per host:** each host has its own bare repo. Sync both refs
+  (pbs-settings remote `us-east-b` for host B).
+- **Both Virginia hosts must run the same image** once the release
+  finishes. Check both containers' revision labels.
+
 Regions can intentionally run different images during a rollout. Check the
 running container's `org.opencontainers.image.revision` label, not the git
 ref, to see what is live.
