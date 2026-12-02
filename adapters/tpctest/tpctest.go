@@ -267,7 +267,7 @@ func bannerSize(banner *openrtb2.Banner) (w, h int64) {
 // zero network dependency for a partner's render test to fail on.
 func bannerCreativeHTML(w, h int64) string {
 	return fmt.Sprintf(
-		`<div style="width:%dpx;height:%dpx;display:flex;align-items:center;justify-content:center;`+
+		`<div style="box-sizing:border-box;width:%dpx;height:%dpx;display:flex;align-items:center;justify-content:center;`+
 			`background:#f0f0f0;border:2px dashed #999;font-family:sans-serif;color:#666;">%s</div>`,
 		w, h, testCreativeLabel,
 	)
