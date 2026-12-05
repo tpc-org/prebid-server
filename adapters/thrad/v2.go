@@ -896,6 +896,7 @@ func buildNativeAdm(bid v2Bid) (string, []error) {
 	}
 	type nativeExtThrad struct {
 		LossURL string `json:"lossUrl,omitempty"`
+		LogoURL string `json:"logoUrl,omitempty"`
 	}
 	type nativeExt struct {
 		Thrad *nativeExtThrad `json:"thrad,omitempty"`
@@ -939,8 +940,15 @@ func buildNativeAdm(bid v2Bid) (string, []error) {
 	}
 	// The browser decides which bid wins the slot, so it fires the loss
 	// notice; this is where the bundle finds it (bid.native.ortb.ext.thrad).
-	if bid.LossURL != "" {
-		adm.Ext = &nativeExt{Thrad: &nativeExtThrad{LossURL: bid.LossURL}}
+	//
+	// The advertiser's logo rides here too. Asset 1 is the only image the
+	// Stored Imps' native request declares, and a bid with an image fills it
+	// with the image, so the logo had nowhere to go and was dropped. Thrad
+	// asks for the logo next to the brand name on every card, so a caller
+	// with an icon slot of its own (dsp-connector) reads it from here. A
+	// second image asset would change what the bundles receive.
+	if bid.LossURL != "" || bid.Advertiser.LogoURL != "" {
+		adm.Ext = &nativeExt{Thrad: &nativeExtThrad{LossURL: bid.LossURL, LogoURL: bid.Advertiser.LogoURL}}
 	}
 
 	var errs []error

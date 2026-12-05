@@ -107,7 +107,7 @@
             "impid": "imp-1",
             "price": 2,
             "crid": "b7",
-            "adm": "{\"ver\":\"1.2\",\"link\":{\"url\":\"https://c.example/\"},\"assets\":[{\"id\":0,\"title\":{\"text\":\"Acme widgets\"}},{\"id\":1,\"img\":{\"url\":\"https://img.example/l.png\",\"type\":1}},{\"id\":2,\"data\":{\"value\":\"d\"}},{\"id\":3,\"data\":{\"value\":\"Acme\"}},{\"id\":4,\"data\":{\"value\":\"Learn More\"}}],\"eventtrackers\":[{\"event\":1,\"method\":1,\"url\":\"https://t.example/r\"}]}"
+            "adm": "{\"ver\":\"1.2\",\"link\":{\"url\":\"https://c.example/\"},\"assets\":[{\"id\":0,\"title\":{\"text\":\"Acme widgets\"}},{\"id\":1,\"img\":{\"url\":\"https://img.example/l.png\",\"type\":1}},{\"id\":2,\"data\":{\"value\":\"d\"}},{\"id\":3,\"data\":{\"value\":\"Acme\"}},{\"id\":4,\"data\":{\"value\":\"Learn More\"}}],\"eventtrackers\":[{\"event\":1,\"method\":1,\"url\":\"https://t.example/r\"}],\"ext\":{\"thrad\":{\"logoUrl\":\"https://img.example/l.png\"}}}"
           }
         }
       ]
