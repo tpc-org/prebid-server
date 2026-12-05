@@ -331,3 +331,55 @@ func TestV2CallWithoutUserOrDevice(t *testing.T) {
 		}
 	}
 }
+
+// TestNativeAdmExtCarriesTheLogo: the adm has one image asset, and a bid with
+// an image fills it with the image, so the advertiser's logo would be lost.
+// ext.thrad.logoUrl carries it on every bid that has one, and the asset list
+// stays what the Stored Imps' native request declares.
+func TestNativeAdmExtCarriesTheLogo(t *testing.T) {
+	for _, tc := range []struct {
+		name, lossURL, logoURL, image string
+		wantExt                       string
+		wantAssets                    string
+	}{
+		{"image, logo and loss notice", "https://l.example/loss", "https://img.example/logo.png", "https://img.example/photo.png",
+			`{"thrad":{"lossUrl":"https://l.example/loss","logoUrl":"https://img.example/logo.png"}}`,
+			`[{"id":0,"title":{"text":"T"}},{"id":1,"img":{"url":"https://img.example/photo.png","type":3}},{"id":4,"data":{"value":"Learn More"}}]`},
+		{"image and logo, no loss notice", "", "https://img.example/logo.png", "https://img.example/photo.png",
+			`{"thrad":{"logoUrl":"https://img.example/logo.png"}}`,
+			`[{"id":0,"title":{"text":"T"}},{"id":1,"img":{"url":"https://img.example/photo.png","type":3}},{"id":4,"data":{"value":"Learn More"}}]`},
+		{"logo only: still the image asset, and in ext", "", "https://img.example/logo.png", "",
+			`{"thrad":{"logoUrl":"https://img.example/logo.png"}}`,
+			`[{"id":0,"title":{"text":"T"}},{"id":1,"img":{"url":"https://img.example/logo.png","type":1}},{"id":4,"data":{"value":"Learn More"}}]`},
+		{"no logo: loss notice only", "https://l.example/loss", "", "https://img.example/photo.png",
+			`{"thrad":{"lossUrl":"https://l.example/loss"}}`,
+			`[{"id":0,"title":{"text":"T"}},{"id":1,"img":{"url":"https://img.example/photo.png","type":3}},{"id":4,"data":{"value":"Learn More"}}]`},
+		{"no logo, no loss notice: no ext", "", "", "https://img.example/photo.png", "",
+			`[{"id":0,"title":{"text":"T"}},{"id":1,"img":{"url":"https://img.example/photo.png","type":3}},{"id":4,"data":{"value":"Learn More"}}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bid := v2Bid{ID: "b", LossURL: tc.lossURL, Advertiser: v2Advertiser{LogoURL: tc.logoURL},
+				Assets: v2BidAssets{Title: "T"}, Actions: v2Actions{ClickURL: "https://c.example/"}}
+			if tc.image != "" {
+				bid.Assets.Image = &v2Image{URL: tc.image}
+			}
+			adm, errs := buildNativeAdm(bid)
+			if len(errs) != 0 {
+				t.Fatalf("unexpected errors: %v", errs)
+			}
+			var got struct {
+				Assets json.RawMessage `json:"assets"`
+				Ext    json.RawMessage `json:"ext"`
+			}
+			if err := json.Unmarshal([]byte(adm), &got); err != nil {
+				t.Fatal(err)
+			}
+			if string(got.Ext) != tc.wantExt {
+				t.Errorf("ext = %s, want %s", got.Ext, tc.wantExt)
+			}
+			if string(got.Assets) != tc.wantAssets {
+				t.Errorf("assets = %s, want %s", got.Assets, tc.wantAssets)
+			}
+		})
+	}
+}
