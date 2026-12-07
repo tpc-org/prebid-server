@@ -38,10 +38,13 @@ package kontext
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -280,8 +283,11 @@ func (a *adapter) MakeBids(request *openrtb2.BidRequest, _ *adapters.RequestData
 		seat := bidResp.SeatBid[i].Seat
 		for j := range bidResp.SeatBid[i].Bid {
 			bid := &bidResp.SeatBid[i].Bid[j]
-			_, inMarkup := render[bid.ImpID]
-			if err := prepareBid(bid, seat, offered, inMarkup); err != nil {
+			var notices *markupNotices
+			if placement, ok := render[bid.ImpID]; ok {
+				notices = &markupNotices{placement: placement, auction: request.ID}
+			}
+			if err := prepareBid(bid, seat, offered, notices); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -308,12 +314,13 @@ func (a *adapter) MakeBids(request *openrtb2.BidRequest, _ *adapters.RequestData
 //     ext.kontext with nurl, lurl and the Kontext seat. Prebid.js fires burl
 //     on render but nothing fires nurl or lurl for a native bid, so the
 //     bundle reads them from there.
-//   - with noticesInMarkup (see renderNoticeImps), nurl and burl move out of
-//     the bid and into the markup's impression trackers, for a server-side
-//     caller that renders the markup but never fires the bid's notices.
-//     They are removed from the bid so that a caller that does fire them
-//     later cannot fire them twice. lurl stays: only a caller knows a loss.
-func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}, noticesInMarkup bool) error {
+//   - with notices (see renderNoticeImps), nurl and burl move out of the bid
+//     and into the markup's impression trackers, for a server-side caller
+//     that renders the markup but never fires the bid's notices. They are
+//     removed from the bid so that a caller that does fire them later cannot
+//     fire them twice. lurl stays: only a caller knows a loss. Our own
+//     billing beacon follows them (see billingBeacon).
+func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}, notices *markupNotices) error {
 	if _, ok := offered[bid.ImpID]; !ok {
 		return &errortypes.BadServerResponse{Message: fmt.Sprintf("kontext: bid %s answers unknown imp %q", bid.ID, bid.ImpID)}
 	}
@@ -328,8 +335,8 @@ func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}, not
 
 	ext := kontextExt{NURL: bid.NURL, LURL: bid.LURL, Seat: seat}
 	var trackers []string
-	if noticesInMarkup {
-		for _, u := range []string{bid.NURL, bid.BURL} {
+	if notices != nil {
+		for _, u := range []string{bid.NURL, bid.BURL, billingBeacon(notices, bid)} {
 			if u != "" {
 				trackers = append(trackers, u)
 			}
@@ -341,23 +348,87 @@ func prepareBid(bid *openrtb2.Bid, seat string, offered map[string]struct{}, not
 		return &errortypes.BadServerResponse{Message: fmt.Sprintf("kontext: bid %s: %s", bid.ID, err)}
 	}
 	bid.AdM = adm
-	if noticesInMarkup {
+	if notices != nil {
 		bid.NURL, bid.BURL = "", ""
 	}
 	return nil
 }
 
-// renderNoticeImps returns the imps whose nurl and burl go into the markup:
-// those whose Stored Imp sets rendernotices, on a request without
-// ext.prebid.channel. A Prebid.js bundle always sends a channel and fires
-// the notices itself; a publisher's own server (Inline) sends none. Callers
-// that fire the notices without a channel (dsp-connector) never use a Stored
-// Imp with the flag.
-func renderNoticeImps(request *openrtb2.BidRequest) map[string]struct{} {
+// markupNotices is set for a bid whose notices go into its markup: the
+// Stored Imp's placementid and the request's id, which the billing beacon
+// needs.
+type markupNotices struct {
+	placement string
+	auction   string
+}
+
+// Our billing beacon (HOL-207). Kontext has no reporting API and invoices on
+// our measurement, which is built from billed notices dsp-connector receives.
+// A server-side caller's renders reach neither of that measurement's feeds
+// (an SSP's notices, the Prebid.js bundle's beacon), so the markup carries
+// the same beacon the bundle fires, next to Kontext's burl:
+//
+//	GET https://dsp.tpcsrv.com/event/direct/billed?p=<placementid>&b=kontext&cpm=<price>&a=<request id>&i=<bid id>
+//
+// dsp-connector (internal/server/direct_billed.go) logs it as a billed
+// callback for the placement and the dashboard's hourly kontext_sync turns
+// it into revenue. That handler answers 204 to everything and silently
+// drops a call it cannot validate, so the checks below mirror its own.
+const (
+	billingBeaconURL    = "https://dsp.tpcsrv.com/event/direct/billed"
+	billingBeaconBidder = "kontext"
+	billingBeaconMaxCPM = 200
+)
+
+var (
+	beaconPlacementID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,99}$`)
+	beaconOpaqueID    = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+)
+
+// billingBeacon returns the beacon URL for a bid whose notices go into the
+// markup, or "" when there is nothing to bill (no burl) or the receiver
+// would drop the call (no usable placement id, id or price).
+func billingBeacon(notices *markupNotices, bid *openrtb2.Bid) string {
+	if bid.BURL == "" || !beaconPlacementID.MatchString(notices.placement) {
+		return ""
+	}
+	if !(bid.Price > 0 && bid.Price <= billingBeaconMaxCPM) {
+		return ""
+	}
+	auction, ad := beaconID(notices.auction), beaconID(bid.ID)
+	if auction == "" || ad == "" {
+		return ""
+	}
+	return billingBeaconURL +
+		"?p=" + notices.placement +
+		"&b=" + billingBeaconBidder +
+		"&cpm=" + strconv.FormatFloat(bid.Price, 'f', -1, 64) +
+		"&a=" + auction +
+		"&i=" + ad
+}
+
+// beaconID returns an id the receiver accepts. The receiver uses the ids
+// only to count a repeated render once, so an id outside its pattern (a
+// caller's request id can be anything) is replaced by a hash of itself.
+func beaconID(id string) string {
+	if id == "" || beaconOpaqueID.MatchString(id) {
+		return id
+	}
+	sum := sha256.Sum256([]byte(id))
+	return "h-" + hex.EncodeToString(sum[:])[:40]
+}
+
+// renderNoticeImps returns the imps whose nurl and burl go into the markup,
+// each with its placementid: those whose Stored Imp sets rendernotices, on a
+// request without ext.prebid.channel. A Prebid.js bundle always sends a
+// channel and fires the notices itself; a publisher's own server (Inline)
+// sends none. Callers that fire the notices without a channel
+// (dsp-connector) never use a Stored Imp with the flag.
+func renderNoticeImps(request *openrtb2.BidRequest) map[string]string {
 	if hasChannel(request) {
 		return nil
 	}
-	out := map[string]struct{}{}
+	out := map[string]string{}
 	for i := range request.Imp {
 		var ext struct {
 			Bidder openrtb_ext.ImpExtKontext `json:"bidder"`
@@ -366,7 +437,7 @@ func renderNoticeImps(request *openrtb2.BidRequest) map[string]struct{} {
 			continue
 		}
 		if ext.Bidder.RenderNotices {
-			out[request.Imp[i].ID] = struct{}{}
+			out[request.Imp[i].ID] = ext.Bidder.PlacementID
 		}
 	}
 	return out

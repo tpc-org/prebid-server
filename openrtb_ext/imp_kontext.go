@@ -15,7 +15,8 @@ type ImpExtKontext struct {
 	// and render the native markup without firing the bid's nurl and burl
 	// (Inline). When set, and the request carries no ext.prebid.channel, the
 	// adapter moves nurl and burl into the markup's impression trackers, so
-	// whatever renders the ad fires them. Never set it on a placement served
-	// by a Prebid.js bundle: those fire the notices themselves.
+	// whatever renders the ad fires them, followed by our own billing beacon
+	// for PlacementID (HOL-207). Never set it on a placement served by a
+	// Prebid.js bundle: those fire the notices and the beacon themselves.
 	RenderNotices bool `json:"rendernotices,omitempty"`
 }

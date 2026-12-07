@@ -14,7 +14,7 @@
     },
     "rendernotices": {
       "type": "boolean",
-      "description": "Server-side publishers that render the markup but never fire nurl/burl: on a request without ext.prebid.channel, move nurl and burl into the native impression trackers."
+      "description": "Server-side publishers that render the markup but never fire nurl/burl: on a request without ext.prebid.channel, move nurl and burl into the native impression trackers, followed by our billing beacon for placementid."
     }
   }
 }

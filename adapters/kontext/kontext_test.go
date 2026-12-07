@@ -1,6 +1,11 @@
 package kontext
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/url"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/prebid/openrtb/v20/openrtb2"
@@ -92,4 +97,69 @@ func TestSupplyChainLeavesCallerSourceUnchanged(t *testing.T) {
 	assert.Equal(t, int8(1), out.SChain.Complete)
 	assert.Len(t, caller.SChain.Nodes, 1)
 	assert.Equal(t, openrtb2.SupplyChainNode{}, nodes[:2][1], "caller's backing array was written")
+}
+
+// The beacon is read by dsp-connector's /event/direct/billed, which drops a
+// call it cannot validate without saying so. Every URL built here must pass
+// that handler's checks; where one cannot, no beacon is added.
+func TestBillingBeacon(t *testing.T) {
+	const base = "https://dsp.tpcsrv.com/event/direct/billed?p=arcamax-fd65eaa0&b=kontext"
+	long := strings.Repeat("x", 129)
+	tests := []struct {
+		name      string
+		placement string
+		auction   string
+		bid       openrtb2.Bid
+		want      string
+	}{
+		{
+			name:      "plain ids",
+			placement: "arcamax-fd65eaa0", auction: "req-1",
+			bid:  openrtb2.Bid{ID: "bid-1", Price: 3.5, BURL: "https://rtb.kontext.ai/n/bill"},
+			want: base + "&cpm=3.5&a=req-1&i=bid-1",
+		},
+		{
+			name:      "small price is a plain decimal",
+			placement: "arcamax-fd65eaa0", auction: "0d0f5a1e-7c1b-4d5e-9a57-0e3c2f1b6a11",
+			bid:  openrtb2.Bid{ID: "01a1d73c:2", Price: 0.00002, BURL: "https://rtb.kontext.ai/n/bill"},
+			want: base + "&cpm=0.00002&a=0d0f5a1e-7c1b-4d5e-9a57-0e3c2f1b6a11&i=01a1d73c:2",
+		},
+		{
+			name:      "ids the receiver would refuse are replaced by their hash",
+			placement: "arcamax-fd65eaa0", auction: "req 1/é", // space, slash, non-ASCII
+			bid:  openrtb2.Bid{ID: long, Price: 1, BURL: "https://rtb.kontext.ai/n/bill"},
+			want: base + "&cpm=1&a=h-" + sha256Hex("req 1/é")[:40] + "&i=h-" + sha256Hex(long)[:40],
+		},
+		{name: "no burl, nothing is billed", placement: "arcamax-fd65eaa0", auction: "req-1", bid: openrtb2.Bid{ID: "bid-1", Price: 3.5}},
+		{name: "no placement id", auction: "req-1", bid: openrtb2.Bid{ID: "bid-1", Price: 3.5, BURL: "u"}},
+		{name: "placement id the receiver would refuse", placement: "Arcamax_1", auction: "req-1", bid: openrtb2.Bid{ID: "bid-1", Price: 3.5, BURL: "u"}},
+		{name: "no auction id", placement: "arcamax-fd65eaa0", bid: openrtb2.Bid{ID: "bid-1", Price: 3.5, BURL: "u"}},
+		{name: "no bid id", placement: "arcamax-fd65eaa0", auction: "req-1", bid: openrtb2.Bid{Price: 3.5, BURL: "u"}},
+		{name: "zero price", placement: "arcamax-fd65eaa0", auction: "req-1", bid: openrtb2.Bid{ID: "bid-1", BURL: "u"}},
+		{name: "price above the receiver's cap", placement: "arcamax-fd65eaa0", auction: "req-1", bid: openrtb2.Bid{ID: "bid-1", Price: 200.01, BURL: "u"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := billingBeacon(&markupNotices{placement: tt.placement, auction: tt.auction}, &tt.bid)
+			assert.Equal(t, tt.want, got)
+			if got == "" {
+				return
+			}
+			// dsp-connector internal/server/direct_billed.go, as of 71f43b2.
+			q, err := url.ParseQuery(got[strings.Index(got, "?")+1:])
+			require.NoError(t, err)
+			assert.Regexp(t, `^[a-z0-9][a-z0-9-]{0,99}$`, q.Get("p"))
+			assert.Regexp(t, `^[A-Za-z0-9._:-]{1,128}$`, q.Get("a"))
+			assert.Regexp(t, `^[A-Za-z0-9._:-]{1,128}$`, q.Get("i"))
+			assert.Equal(t, "kontext", q.Get("b"))
+			cpm, err := strconv.ParseFloat(q.Get("cpm"), 64)
+			require.NoError(t, err)
+			assert.True(t, cpm > 0 && cpm <= 200)
+		})
+	}
+}
+
+func sha256Hex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
 }

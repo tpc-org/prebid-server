@@ -199,7 +199,7 @@
             "impid": "imp-1",
             "price": 3.5,
             "lurl": "https://rtb.kontext.ai/n/loss?sig=ghi789&imp=778&p=3.5&l=${AUCTION_LOSS}",
-            "adm": "{\"assets\":[{\"id\":0,\"title\":{\"text\":\"Product title\"}},{\"id\":1,\"img\":{\"h\":628,\"type\":3,\"url\":\"https://cdn.adserver.example/creative/778.jpg\",\"w\":1200}},{\"data\":{\"type\":12,\"value\":\"Learn more\"},\"id\":4}],\"eventtrackers\":[{\"event\":1,\"method\":1,\"url\":\"https://imp.adserver.example/i?id=778\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/imp?sig=jkl012\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/win?sig=abc123&imp=778&p=3.5\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/bill?sig=def456&imp=778&p=3.5\"}],\"ext\":{\"kontext\":{\"lurl\":\"https://rtb.kontext.ai/n/loss?sig=ghi789&imp=778&p=3.5&l=${AUCTION_LOSS}\",\"seat\":\"1099\"}},\"link\":{\"url\":\"https://click.adserver.example/c?id=778\"},\"ver\":\"1.2\"}",
+            "adm": "{\"assets\":[{\"id\":0,\"title\":{\"text\":\"Product title\"}},{\"id\":1,\"img\":{\"h\":628,\"type\":3,\"url\":\"https://cdn.adserver.example/creative/778.jpg\",\"w\":1200}},{\"data\":{\"type\":12,\"value\":\"Learn more\"},\"id\":4}],\"eventtrackers\":[{\"event\":1,\"method\":1,\"url\":\"https://imp.adserver.example/i?id=778\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/imp?sig=jkl012\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/win?sig=abc123&imp=778&p=3.5\"},{\"event\":1,\"method\":1,\"url\":\"https://rtb.kontext.ai/n/bill?sig=def456&imp=778&p=3.5\"},{\"event\":1,\"method\":1,\"url\":\"https://dsp.tpcsrv.com/event/direct/billed?p=arcamax-fd65eaa0&b=kontext&cpm=3.5&a=req-1&i=01a1d73c-b8b0-78ed-931e-229cc427db7d\"}],\"ext\":{\"kontext\":{\"lurl\":\"https://rtb.kontext.ai/n/loss?sig=ghi789&imp=778&p=3.5&l=${AUCTION_LOSS}\",\"seat\":\"1099\"}},\"link\":{\"url\":\"https://click.adserver.example/c?id=778\"},\"ver\":\"1.2\"}",
             "adomain": [
               "brand.example.com",
               "brand-shop.example.com"
@@ -215,5 +215,5 @@
       ]
     }
   ],
-  "description": "rendernotices on a request without ext.prebid.channel (Inline server-side): nurl and burl move from the bid into the native eventtrackers; lurl stays on the bid and in ext.kontext."
+  "description": "rendernotices on a request without ext.prebid.channel (Inline server-side): nurl and burl move from the bid into the native eventtrackers, followed by our billing beacon (HOL-207); lurl stays on the bid and in ext.kontext."
 }
