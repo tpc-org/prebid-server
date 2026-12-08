@@ -11,6 +11,7 @@ package thrad
 //	messages            → context.chat.messages (ISO 8601 timestamps → Unix seconds)
 //	turnNumber          → context.chat.turn_number (else: count of user turns)
 //	summary             → context.summary
+//	site/app keywords, cat → context.keywords (keywords.go; no v1 equivalent)
 //	userId              → user.id
 //	userMetadata        → user.age_range, privacy.tcf / privacy.us_privacy
 //	adFormats           → opportunities[0].formats (card only for now)
@@ -64,6 +65,8 @@ type v2Context struct {
 	Flow    string  `json:"flow,omitempty"`
 	Chat    *v2Chat `json:"chat,omitempty"`
 	Summary string  `json:"summary,omitempty"`
+	// Keywords is filled by addKeywords (keywords.go), never from params.
+	Keywords []string `json:"keywords,omitempty"`
 }
 
 type v2Chat struct {
@@ -235,6 +238,7 @@ func (a *adapter) makeRequestV2(request *openrtb2.BidRequest, imp openrtb2.Imp, 
 
 	device := buildDevice(request.Device)
 	context := buildContext(params)
+	addKeywords(context, request)
 	thradReq := v2Request{
 		Version:       "2.0",
 		ID:            request.ID,
