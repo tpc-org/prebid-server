@@ -96,6 +96,9 @@ func TestMakeRequestsRequiresRequestAndResponse(t *testing.T) {
 		{"missing response", map[string]interface{}{"response": ""}},
 		{"missing timestamp", map[string]interface{}{"timestamp": ""}},
 		{"missing deviceContext", map[string]interface{}{"deviceContext": nil}},
+		{"zero viewport height", map[string]interface{}{"deviceContext": map[string]interface{}{"deviceType": "mobile", "viewportWidth": 332, "viewportHeight": 0}}},
+		{"zero viewport width", map[string]interface{}{"deviceContext": map[string]interface{}{"deviceType": "mobile", "viewportWidth": 0, "viewportHeight": 844}}},
+		{"negative viewport", map[string]interface{}{"deviceContext": map[string]interface{}{"deviceType": "mobile", "viewportWidth": 332, "viewportHeight": -1}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

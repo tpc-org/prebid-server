@@ -74,6 +74,12 @@ var validParams = []string{
 	// Empty object — no static or dynamic fields at all. Must still
 	// validate cleanly; MakeRequests is what decides whether to skip.
 	`{}`,
+	// A viewport the page measured as 0 (an embedded web view sized to its
+	// content, before an ad is in it). Must validate: the schema once had
+	// "minimum": 1 on both numbers, and PBS then rejected the whole imp,
+	// every bidder on it included. MakeRequests skips Imprezia instead.
+	`{"request":"hello","response":"hi there","timestamp":"2026-08-23T17:41:57.000Z","deviceContext":{"deviceType":"mobile","viewportWidth":332,"viewportHeight":0}}`,
+	`{"deviceContext":{"deviceType":"mobile","viewportWidth":0,"viewportHeight":0}}`,
 }
 
 var invalidParams = []string{

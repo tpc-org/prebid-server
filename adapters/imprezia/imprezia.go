@@ -368,6 +368,17 @@ func (a *adapter) MakeRequests(request *openrtb2.BidRequest, requestInfo *adapte
 			})
 			continue
 		}
+		// A viewport below 1 is a measurement the page could not make (an
+		// embedded web view sized to its content reports 0 until an ad is
+		// in it). The schema lets it through on purpose, so the other
+		// bidders on the imp still run; Imprezia is skipped here rather
+		// than sent a size its API cannot use.
+		if impExt.DeviceContext.ViewportWidth < 1 || impExt.DeviceContext.ViewportHeight < 1 {
+			errs = append(errs, &errortypes.BadInput{
+				Message: fmt.Sprintf("imprezia: deviceContext viewport must be 1 or more for imp %s", imp.ID),
+			})
+			continue
+		}
 
 		maxCards := defaultMaxCards
 		if impExt.MaxCards != nil && *impExt.MaxCards > 0 {

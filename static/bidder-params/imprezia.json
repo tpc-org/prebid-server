@@ -18,19 +18,17 @@
     },
     "deviceContext": {
       "type": "object",
-      "description": "The end user's viewport/device shape. Required by Imprezia's own API but never JSON-schema-required here — dynamic per-auction field, same rule as request/response.",
+      "description": "The end user's viewport/device shape. Required by Imprezia's own API but never JSON-schema-required here — dynamic per-auction field, same rule as request/response. For the same reason the viewport numbers carry no minimum: a page that measures 0 (an embedded web view sized to its content) must cost only Imprezia's bid, not the whole imp. MakeRequests skips Imprezia when either is below 1.",
       "properties": {
         "deviceType": {
           "type": "string",
           "enum": ["desktop", "mobile", "tablet"]
         },
         "viewportWidth": {
-          "type": "integer",
-          "minimum": 1
+          "type": "integer"
         },
         "viewportHeight": {
-          "type": "integer",
-          "minimum": 1
+          "type": "integer"
         }
       }
     },
