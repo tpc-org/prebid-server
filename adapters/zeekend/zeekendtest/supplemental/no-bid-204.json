@@ -1,0 +1,93 @@
+{
+  "mockBidRequest": {
+    "id": "req-1",
+    "imp": [
+      {
+        "id": "imp-1",
+        "native": {
+          "request": "{\"ver\":\"1.2\",\"assets\":[{\"id\":0,\"required\":1,\"title\":{\"len\":80}},{\"id\":1,\"required\":0,\"img\":{\"type\":3,\"wmin\":1,\"hmin\":1}},{\"id\":2,\"required\":0,\"data\":{\"type\":2,\"len\":100}},{\"id\":3,\"required\":0,\"data\":{\"type\":1}},{\"id\":4,\"required\":0,\"data\":{\"type\":12,\"len\":30}}]}",
+          "ver": "1.2"
+        },
+        "ext": {
+          "bidder": {
+            "placementId": "p-7f3a",
+            "placement": "example-1a2b3c4d"
+          }
+        }
+      }
+    ],
+    "site": {
+      "domain": "chat.example",
+      "page": "https://chat.example/c/42",
+      "ext": {
+        "data": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hi"
+            },
+            {
+              "role": "assistant",
+              "content": "Hello!"
+            },
+            {
+              "role": "user",
+              "content": "What should I wear on Saturday?"
+            },
+            {
+              "role": "assistant",
+              "content": "Smart casual works best."
+            }
+          ],
+          "sessionId": "chat-8f2a",
+          "turn": 7
+        }
+      }
+    },
+    "device": {
+      "ua": "Mozilla/5.0",
+      "ip": "203.0.113.9",
+      "geo": {
+        "country": "USA",
+        "city": "Austin"
+      }
+    }
+  },
+  "httpCalls": [
+    {
+      "expectedRequest": {
+        "uri": "http://any.url/v1/slot",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "Accept": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "publisherKey": "test-key",
+          "placementId": "p-7f3a",
+          "sessionId": "ses-23182f11f51993806e3f5066",
+          "turn": 7,
+          "country": "US",
+          "platform": "web",
+          "v": "tpc-prebid-server/1",
+          "context": {
+            "type": "conversation",
+            "question": "What should I wear on Saturday?",
+            "answer": "Smart casual works best.",
+            "conversationId": "ses-23182f11f51993806e3f5066"
+          }
+        },
+        "impIDs": [
+          "imp-1"
+        ]
+      },
+      "mockResponse": {
+        "status": 204
+      }
+    }
+  ],
+  "expectedBidResponses": []
+}
