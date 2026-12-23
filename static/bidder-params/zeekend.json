@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Zeekend Adapter Params",
+  "description": "A schema which validates params accepted by the Zeekend adapter. Nothing is required: a missing value must never reject the whole imp (the adapter skips an imp without a question itself).",
+  "type": "object",
+  "properties": {
+    "placementId": {
+      "type": "string",
+      "description": "Opaque label of the surface, sent to Zeekend for reporting. Never a site, app or partner name. Static, set in the Stored Imp."
+    },
+    "placement": {
+      "type": "string",
+      "description": "Our own placement id, used only in our view tracker and never sent to Zeekend. Static, set in the Stored Imp."
+    },
+    "messages": {
+      "type": "array",
+      "description": "Conversation turns, oldest first. Dynamic. Bundles send these as bidder-scoped site.ext.data.messages instead; dsp-connector sends them here.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {"type": "string"},
+          "content": {"type": "string"}
+        }
+      }
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Stable per-conversation id. Hashed before it is sent; Zeekend paces ads against it. Dynamic."
+    },
+    "turn": {
+      "type": "integer",
+      "description": "Which user turn this is, counting from 1. Dynamic. Counted from the messages when absent."
+    }
+  }
+}

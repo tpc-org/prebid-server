@@ -1,0 +1,25 @@
+# Zeekend (HOL-236): a REST ad API for AI conversations, not an OpenRTB
+# bidder. The adapter turns each native imp into one POST <endpoint> and the
+# placement that comes back into a native bid. Spec:
+# https://zeekend.com/docs/rest-api. See adapters/zeekend/zeekend.go.
+#
+# Disabled here because the settings are host-specific. pbs.yaml enables the
+# bidder with "disabled: false" and must add extra_info in the same release
+# ({"publisherKey", "cpm", "defaultCpm", "share", "viewUrl"}, optionally
+# "serverKey"): Builder fails without it and PBS will not start.
+#
+# Keep debug off: the publisher key is in the request body, and debug output
+# returns request bodies to whoever sent the auction.
+endpoint: "https://exchange.zeekend.com/v1/slot"
+disabled: true
+debug:
+  allow: false
+maintainer:
+  email: "prebid@tpcsrv.com"
+capabilities:
+  site:
+    mediaTypes:
+      - native
+  app:
+    mediaTypes:
+      - native

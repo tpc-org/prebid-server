@@ -1,0 +1,66 @@
+{
+  "mockBidRequest": {
+    "id": "req-1",
+    "imp": [
+      {
+        "id": "imp-1",
+        "ext": {
+          "bidder": {
+            "placementId": "p-7f3a",
+            "placement": "example-1a2b3c4d"
+          }
+        },
+        "banner": {
+          "format": [
+            {
+              "w": 300,
+              "h": 250
+            }
+          ]
+        }
+      }
+    ],
+    "site": {
+      "domain": "chat.example",
+      "page": "https://chat.example/c/42",
+      "ext": {
+        "data": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hi"
+            },
+            {
+              "role": "assistant",
+              "content": "Hello!"
+            },
+            {
+              "role": "user",
+              "content": "What should I wear on Saturday?"
+            },
+            {
+              "role": "assistant",
+              "content": "Smart casual works best."
+            }
+          ],
+          "sessionId": "chat-8f2a",
+          "turn": 7
+        }
+      }
+    },
+    "device": {
+      "ua": "Mozilla/5.0",
+      "ip": "203.0.113.9",
+      "geo": {
+        "country": "USA",
+        "city": "Austin"
+      }
+    }
+  },
+  "expectedMakeRequestsErrors": [
+    {
+      "value": "zeekend: imp imp-1 has no native object",
+      "comparison": "literal"
+    }
+  ]
+}

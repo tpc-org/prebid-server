@@ -285,6 +285,7 @@ import (
 	"github.com/prebid/prebid-server/v4/adapters/yieldlab"
 	"github.com/prebid/prebid-server/v4/adapters/yieldmo"
 	"github.com/prebid/prebid-server/v4/adapters/yieldone"
+	"github.com/prebid/prebid-server/v4/adapters/zeekend"
 	"github.com/prebid/prebid-server/v4/adapters/zentotem"
 	"github.com/prebid/prebid-server/v4/adapters/zeroclickfraud"
 	"github.com/prebid/prebid-server/v4/adapters/zeta_global_ssp"
@@ -582,6 +583,7 @@ func newAdapterBuilders() map[openrtb_ext.BidderName]adapters.Builder {
 		openrtb_ext.BidderYieldlab:          yieldlab.Builder,
 		openrtb_ext.BidderYieldmo:           yieldmo.Builder,
 		openrtb_ext.BidderYieldone:          yieldone.Builder,
+		openrtb_ext.BidderZeekend:           zeekend.Builder,
 		openrtb_ext.BidderZentotem:          zentotem.Builder,
 		openrtb_ext.BidderZeroClickFraud:    zeroclickfraud.Builder,
 		openrtb_ext.BidderZetaGlobalSsp:     zeta_global_ssp.Builder,

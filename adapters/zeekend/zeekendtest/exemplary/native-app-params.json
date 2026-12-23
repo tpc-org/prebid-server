@@ -1,0 +1,105 @@
+{
+  "mockBidRequest": {
+    "id": "req-1",
+    "imp": [
+      {
+        "id": "imp-1",
+        "native": {
+          "request": "{\"ver\":\"1.2\",\"assets\":[{\"id\":0,\"required\":1,\"title\":{\"len\":80}},{\"id\":1,\"required\":0,\"img\":{\"type\":3,\"wmin\":1,\"hmin\":1}},{\"id\":2,\"required\":0,\"data\":{\"type\":2,\"len\":100}},{\"id\":3,\"required\":0,\"data\":{\"type\":1}},{\"id\":4,\"required\":0,\"data\":{\"type\":12,\"len\":30}}]}",
+          "ver": "1.2"
+        },
+        "ext": {
+          "bidder": {
+            "placementId": "p-99",
+            "messages": [
+              {
+                "role": "user",
+                "content": "running shoes"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "device": {
+      "os": "iOS",
+      "ua": "App/1",
+      "geo": {
+        "country": "GBR"
+      }
+    },
+    "app": {
+      "name": "Example Chat",
+      "bundle": "com.example.chat"
+    }
+  },
+  "httpCalls": [
+    {
+      "expectedRequest": {
+        "uri": "http://any.url/v1/slot",
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "Accept": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "publisherKey": "test-key",
+          "placementId": "p-99",
+          "turn": 1,
+          "country": "GB",
+          "platform": "ios",
+          "v": "tpc-prebid-server/1",
+          "context": {
+            "type": "conversation",
+            "question": "running shoes"
+          }
+        },
+        "impIDs": [
+          "imp-1"
+        ]
+      },
+      "mockResponse": {
+        "status": 200,
+        "body": {
+          "slotId": "slot_k29fj2mx1p",
+          "format": "card",
+          "advertiser": "Example Rings",
+          "headline": "Silicone Ring",
+          "body": "A low-profile band.",
+          "price": "$38.00",
+          "image": "https://img.example/ring.jpg",
+          "cta": "View",
+          "url": "https://www.rings.example/products/ring",
+          "clickUrl": "https://exchange.zeekend.com/v1/click/slot_k29fj2mx1p?exp=1795556783&sig=abc",
+          "relevance": 0.82,
+          "stage": "decision",
+          "disclosure": "Sponsored"
+        }
+      }
+    }
+  ],
+  "expectedBidResponses": [
+    {
+      "currency": "USD",
+      "bids": [
+        {
+          "bid": {
+            "id": "slot_k29fj2mx1p",
+            "impid": "imp-1",
+            "price": 3,
+            "adm": "{\"ver\":\"1.2\",\"assets\":[{\"id\":0,\"title\":{\"text\":\"Silicone Ring\"}},{\"id\":1,\"img\":{\"type\":3,\"url\":\"https://img.example/ring.jpg\"}},{\"id\":2,\"data\":{\"value\":\"A low-profile band.\"}},{\"id\":3,\"data\":{\"value\":\"Example Rings\"}},{\"id\":4,\"data\":{\"value\":\"View\"}}],\"link\":{\"url\":\"https://exchange.zeekend.com/v1/click/slot_k29fj2mx1p?exp=1795556783&sig=abc\"},\"eventtrackers\":[{\"event\":2,\"method\":1,\"url\":\"https://view.example/v?s=slot_k29fj2mx1p&p=&cpm=3&k=d9acde9298d9caac0c707c52add3a356\"}]}",
+            "adomain": [
+              "rings.example"
+            ],
+            "crid": "slot_k29fj2mx1p",
+            "mtype": 4
+          },
+          "type": "native"
+        }
+      ]
+    }
+  ]
+}
