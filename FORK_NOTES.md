@@ -257,12 +257,12 @@ The file content is merged directly into the corresponding `imp` object.
 The file content is merged into the top-level request `ext.prebid` block.
 
 A typical Path C production pattern uses both:
-- Per-placement Stored Imp (e.g. `sayhola-60b4e117.json`) under `stored_imps/<client>/`
+- Per-placement Stored Imp (e.g. `sayhola-722deb86.json`) under `stored_imps/<client>/`
 - Per-client Stored Request (e.g. `sayhola-auction-cafc718f.json`) under `stored_requests/<client>/`
 
 The client-side bundle references both:
 ```js
-ortb2Imp: { ext: { prebid: { storedrequest: { id: 'sayhola-60b4e117' } } } }     // per imp
+ortb2Imp: { ext: { prebid: { storedrequest: { id: 'sayhola-722deb86' } } } }     // per imp
 ortb2:    { ext: { prebid: { storedrequest: { id: 'sayhola-auction-cafc718f' } } } }  // top
 ```
 
